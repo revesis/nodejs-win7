@@ -1,0 +1,16 @@
+# Build products and packaging artifacts
+out/
+dist/
+node-v*-win*/
+*.zip
+*.exe
+*.7z
+
+# Session scratch space
+.scratch/
+patchstage/
+__pycache__/
+*.pyc
+
+# Local toolchain
+toolchain/

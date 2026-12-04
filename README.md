@@ -23,6 +23,7 @@ Test machine: Windows 7 SP1 (6.1.7601), 8 vCPU, 59 GB RAM, KB2999226 installed.
 | `npm install lodash` | 1 package, `require("lodash").VERSION` = 4.18.1 |
 | PE import table | 12 DLLs / 446 imports, **0 missing** on Windows 7 |
 | `os.hostname()` | returns the machine name (upstream libuv fails here on Win7) |
+| Environment | clean: no `NODE_SKIP_PLATFORM_CHECK`, no shim DLL next to `node.exe` |
 
 The smoke suite covers the subsystems most likely to touch post-Windows-7
 APIs: V8 JIT, WebAssembly, `worker_threads`, `Atomics.wait/notify`,

@@ -1,0 +1,46 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] openssl keep generated defines free of backslash escapes
+
+openssl: keep generated defines free of backslash escapes
+
+MSVC only warns about the gyp-escaped OPENSSLDIR string
+("C:\\Program\\ Files\\..."); clang-cl rejects the \o and \W escapes and the
+OpenSSL build stops in cversion.c. Use forward slashes, and a separator-free
+modules directory for the same reason.
+
+---
+
+diff --git a/deps/openssl/openssl.gyp b/deps/openssl/openssl.gyp
+index 144085f..0a61308 100644
+--- a/deps/openssl/openssl.gyp
++++ b/deps/openssl/openssl.gyp
+@@ -6,12 +6,12 @@
+     'openssl-cli': '<(PRODUCT_DIR)/<(EXECUTABLE_PREFIX)openssl-cli<(EXECUTABLE_SUFFIX)',
+     'conditions': [
+       ['GENERATOR == "ninja"', {
+-        'modules_dir': '<(PRODUCT_DIR_ABS_CSTR)/obj/lib/openssl-modules',
++        'modules_dir': 'openssl-modules',
+       }, {
+-        'modules_dir': '<(PRODUCT_DIR_ABS_CSTR)/obj.target/deps/openssl/lib/openssl-modules',
++        'modules_dir': 'openssl-modules',
+       }],
+       ['OS=="mac"', {
+-        'modules_dir': '<(PRODUCT_DIR_ABS_CSTR)/obj.target/deps/openssl/lib/openssl-modules',
++        'modules_dir': 'openssl-modules',
+       }],
+     ],
+   },
+diff --git a/deps/openssl/openssl_common.gypi b/deps/openssl/openssl_common.gypi
+index 0650cdc..1e7af70 100644
+--- a/deps/openssl/openssl_common.gypi
++++ b/deps/openssl/openssl_common.gypi
+@@ -27,7 +27,8 @@
+     }, 'OS=="win"', {
+       'defines': [
+         ## default of Win. See INSTALL in openssl repo.
+-        'OPENSSLDIR="C:\\\\Program\\ Files\\\\Common\\ Files\\\\SSL"',
++        # Forward slashes: clang-cl rejects the gyp-escaped backslash escapes that MSVC only warns about.
++        'OPENSSLDIR="C:/Program Files/Common Files/SSL"',
+         'ENGINESDIR="NUL"',
+         'OPENSSL_SYS_WIN32', 'WIN32_LEAN_AND_MEAN', 'L_ENDIAN',
+         '_CRT_SECURE_NO_DEPRECATE', 'UNICODE', '_UNICODE',

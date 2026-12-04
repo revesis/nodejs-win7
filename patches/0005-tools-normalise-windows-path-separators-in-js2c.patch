@@ -1,0 +1,71 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] tools normalise windows path separators in js2c
+
+tools: normalise windows path separators in js2c
+
+js2c builds the embedded module id and the generated C identifier straight
+from the path it is given. With gyp's Windows separators the output contains
+"static const uint8_t deps\\acorn\\acorn_walk_dist_walk_raw[]" and raw
+backslashes inside the module-id string literals ("deps\acorn..." reads as an
+escape sequence). Normalise to '/' in GetFileId() so both the identifier and
+the id match the POSIX build.
+
+---
+
+diff --git a/tools/js2c.cc b/tools/js2c.cc
+index 2cb09f8..5869fe4 100644
+--- a/tools/js2c.cc
++++ b/tools/js2c.cc
+@@ -326,27 +326,34 @@ int WriteIfChanged(const Fragment& out, const std::string& dest) {
+ }
+ 
+ std::string GetFileId(const std::string& filename) {
+-  size_t end = filename.size();
++  // gyp hands Windows-style paths to js2c; normalise them so the identifier and
++  // the embedded module id use '/' like on every other platform.
++  std::string path = filename;
++  for (char& c : path) {
++    if (c == 92) c = '/';
++  }
++
++  size_t end = path.size();
+   size_t start = 0;
+   std::string prefix;
+   // Strip .mjs and .js suffix
+-  if (filename.ends_with(kMjsSuffix)) {
++  if (path.ends_with(kMjsSuffix)) {
+     end -= kMjsSuffix.size();
+-  } else if (filename.ends_with(kJsSuffix)) {
++  } else if (path.ends_with(kJsSuffix)) {
+     end -= kJsSuffix.size();
+   }
+ 
+   // deps/acorn/acorn/dist/acorn.js -> internal/deps/acorn/acorn/dist/acorn
+-  if (filename.starts_with(depsPrefix)) {
++  if (path.starts_with(depsPrefix)) {
+     start = depsPrefix.size();
+     prefix = "internal/deps/";
+-  } else if (filename.starts_with(libPrefix)) {
++  } else if (path.starts_with(libPrefix)) {
+     // lib/internal/url.js -> internal/url
+     start = libPrefix.size();
+     prefix = "";
+   }
+ 
+-  return prefix + std::string(filename.begin() + start, filename.begin() + end);
++  return prefix + std::string(path.begin() + start, path.begin() + end);
+ }
+ 
+ std::string GetVariableName(const std::string& id) {
+@@ -354,7 +361,10 @@ std::string GetVariableName(const std::string& id) {
+   size_t length = result.size();
+ 
+   for (size_t i = 0; i < length; ++i) {
+-    if (result[i] == '.' || result[i] == '-' || result[i] == '/') {
++    if (result[i] == '.' || result[i] == '-' || result[i] == '/' ||
++        result[i] == 92 /* windows path separator */) {
++      // gyp hands Windows-style paths to js2c; the Windows separator must be
++      // sanitised too or the generated identifiers are not valid C++.
+       result[i] = '_';
+     }
+   }

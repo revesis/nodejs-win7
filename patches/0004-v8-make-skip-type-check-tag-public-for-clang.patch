@@ -1,0 +1,28 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] v8 make skip type check tag public for clang
+
+v8: make SkipTypeCheckTag public for clang's access checks
+
+Tagged<T>::ToRawPtr() names T::SkipTypeCheckTag for arbitrary T deriving from
+HeapObject. MSVC accepts this, clang enforces the access check and the build
+stops. Moving the tag into the public section keeps the API identical.
+
+---
+
+diff --git a/deps/v8/src/objects/heap-object.h b/deps/v8/src/objects/heap-object.h
+index e9a21dc..78ec096 100644
+--- a/deps/v8/src/objects/heap-object.h
++++ b/deps/v8/src/objects/heap-object.h
+@@ -538,8 +538,11 @@ class HeapObject : public TaggedImpl<HeapObjectReferenceType::STRONG, Address> {
+   HeapObject* operator->() { return this; }
+   const HeapObject* operator->() const { return this; }
+ 
+- protected:
++  // Public so that Tagged<T>::ToRawPtr() can name T::SkipTypeCheckTag for
++  // any T deriving from HeapObject; clang enforces the access check here
++  // where MSVC does not.
+   struct SkipTypeCheckTag {};
++ protected:
+   friend class Tagged<HeapObject>;
+   explicit V8_INLINE constexpr HeapObject(Address ptr,
+                                           HeapObject::SkipTypeCheckTag)

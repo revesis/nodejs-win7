@@ -1,0 +1,25 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] gyp pass std c 20 explicitly on the ninja path
+
+gyp: pass /std:c++20 explicitly on the ninja path
+
+The MSVS generator honours LanguageStandard, gyp's ninja generator drops it,
+so clang-cl compiled the node targets as C++14 and hit C++17/20 constructs in
+the headers.
+
+---
+
+diff --git a/common.gypi b/common.gypi
+index 71840b1..e458802 100644
+--- a/common.gypi
++++ b/common.gypi
+@@ -400,6 +400,9 @@
+             'LanguageStandard': 'stdcpp20',
+             'LanguageStandard_C': 'stdc11',
+             'AdditionalOptions': [
++              # gyp's ninja generator ignores LanguageStandard, so spell the
++              # flag out for the clang-cl/ninja build path too.
++              '/std:c++20',
+               '/Zc:__cplusplus',
+               # The following option reduces the "error C1060: compiler is out of heap space"
+               '/Zm2000',

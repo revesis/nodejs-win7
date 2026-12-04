@@ -1,0 +1,49 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] v8 match torque source ids regardless of path separator
+
+v8: match torque source ids regardless of path separator
+
+gyp normalises action arguments to Windows separators, so the torque source
+map is keyed by "src\\objects\\..." while ClassType::AttributedToFile()
+looks its fallback file up as "src/objects/torque-defined-classes.tq". The
+exact comparison in SourceFileMap::GetSourceId() then misses, the returned
+SourceId is invalid, and every generated class body is written into a stream
+that is never flushed - which surfaces much later as "incomplete type" errors
+for StrongDescriptorArray, SortState, WasmFastApiCallData and friends.
+
+Compare the paths with both separators treated as '/'.
+
+---
+
+diff --git a/deps/v8/src/torque/source-positions.cc b/deps/v8/src/torque/source-positions.cc
+index 4c94093..162a6b8 100644
+--- a/deps/v8/src/torque/source-positions.cc
++++ b/deps/v8/src/torque/source-positions.cc
+@@ -44,9 +44,26 @@ SourceId SourceFileMap::AddSource(std::string path) {
+ }
+ 
+ // static
++namespace {
++
++// Compare two source paths treating '\\' and '/' as the same separator.
++// gyp normalises action arguments to backslashes on Windows while V8's own
++// build passes forward slashes, and lookups below are by exact string.
++bool SameSourcePath(const std::string& a, const std::string& b) {
++  if (a.size() != b.size()) return false;
++  for (size_t i = 0; i < a.size(); ++i) {
++    char x = a[i] == '\\' ? '/' : a[i];
++    char y = b[i] == '\\' ? '/' : b[i];
++    if (x != y) return false;
++  }
++  return true;
++}
++
++}  // namespace
++
+ SourceId SourceFileMap::GetSourceId(const std::string& path) {
+   for (size_t i = 0; i < Get().sources_.size(); ++i) {
+-    if (Get().sources_[i] == path) {
++    if (SameSourcePath(Get().sources_[i], path)) {
+       return SourceId(static_cast<int>(i));
+     }
+   }

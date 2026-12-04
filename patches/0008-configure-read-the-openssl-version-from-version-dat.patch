@@ -1,0 +1,34 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] configure read the openssl version from version dat
+
+configure: read the openssl version from VERSION.dat as a fallback
+
+Under wine the macro probe used to detect the bundled OpenSSL version fails
+with WinError 2 and configure silently records version 0. gyp then selects the
+pre-3.0 branches and, among other things, compiles ncrypto's engine.cc without
+the compat define, which fails on undeclared ENGINE_* symbols. Parse
+deps/openssl/openssl/VERSION.dat instead.
+
+---
+
+diff --git a/configure.py b/configure.py
+index ecd3251..8c186c1 100755
+--- a/configure.py
++++ b/configure.py
+@@ -1573,7 +1573,15 @@ def get_openssl_version(o):
+ 
+   except (OSError, TypeError, ValueError, subprocess.SubprocessError) as e:
+     warn(f'Failed to determine OpenSSL version from header: {e}')
+-    return 0
++    # Fallback for toolchains where the macro probe cannot run: read the
++    # bundled OpenSSL's VERSION.dat (MAJOR/MINOR/PATCH) directly.
++    try:
++      with open('deps/openssl/openssl/VERSION.dat') as f:
++        dat = dict(line.strip().split('=', 1) for line in f if '=' in line)
++      return ((int(dat['MAJOR']) << 28) | (int(dat['MINOR']) << 20) |
++              (int(dat['PATCH']) << 4))
++    except Exception:
++      return 0
+ 
+ def get_openssl_is_boringssl(o):
+   try:

@@ -1,0 +1,32 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] v8 drop test torque inputs from the gyp source list
+
+v8: drop test torque inputs from the gyp source list
+
+BUILD.gn keeps test torque files in the production torque_files list; the
+generated bodies for them are only used by v8_unittests, but the shared
+body-descriptor include references them and breaks the shipping build.
+GN-scraper now skips the "test/" prefix.
+
+---
+
+diff --git a/tools/v8_gypfiles/GN-scraper.py b/tools/v8_gypfiles/GN-scraper.py
+index 654ccf3..c8f1d59 100644
+--- a/tools/v8_gypfiles/GN-scraper.py
++++ b/tools/v8_gypfiles/GN-scraper.py
+@@ -19,7 +19,14 @@ def DoMain(args):
+     m2 = PLAIN_SOURCE_RE.match(l)
+     if not m2:
+       continue
+-    files.append(m2.group(1))
++    name = m2.group(1)
++    # V8 keeps its torque *test* inputs in the production torque_files list;
++    # the generated bodies for those are only ever used by v8_unittests, and
++    # referencing them from the shared body-descriptor include breaks the
++    # production build. Skip them here.
++    if name.startswith("test/"):
++      continue
++    files.append(name)
+   # always use `/` since GYP will process paths further downstream
+   rel_files = ['"%s/%s"' % (src_root, f) for f in files]
+   return ' '.join(rel_files)

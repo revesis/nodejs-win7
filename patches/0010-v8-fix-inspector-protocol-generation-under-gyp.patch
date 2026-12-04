@@ -1,0 +1,52 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] v8 fix inspector protocol generation under gyp
+
+v8: fix inspector protocol generation under gyp
+
+gyp drops the "key=" part of --config_value arguments, leaving the generator
+with a bare path in defaults. Accept that form, and pass the protocol json
+relative to the generated output root, which is the directory the generator
+runs from on the gyp path.
+
+---
+
+diff --git a/deps/v8/third_party/inspector_protocol/code_generator.py b/deps/v8/third_party/inspector_protocol/code_generator.py
+index 49952dd..3405154 100755
+--- a/deps/v8/third_party/inspector_protocol/code_generator.py
++++ b/deps/v8/third_party/inspector_protocol/code_generator.py
+@@ -128,6 +128,10 @@ def read_config():
+       parts = key_value.split("=")
+       if len(parts) == 2:
+         defaults["." + parts[0]] = parts[1]
++      elif len(parts) == 1 and parts[0]:
++        # Build systems may strip the "key=" prefix; accept a bare path for
++        # the protocol definition.
++        defaults[".protocol.path"] = parts[0]
+     return (jinja_dir, config_file, init_defaults(config_partial, "",
+                                                   defaults), depfile, stamp)
+   except Exception:
+diff --git a/tools/v8_gypfiles/v8.gyp b/tools/v8_gypfiles/v8.gyp
+index f654365..b205e35 100644
+--- a/tools/v8_gypfiles/v8.gyp
++++ b/tools/v8_gypfiles/v8.gyp
+@@ -534,6 +534,10 @@
+           'dependencies': ['abseil.gyp:abseil'],
+         }],
+         ['OS=="win" and clang==1', {
++          # The bundled assembler (ml64) cannot read the GAS syntax of the
++          # generated embedded.S, and clang-cl does not accept __asm__ blocks:
++          # build the snapshot blob from embedded.cc instead.
++          'sources!': ['<(INTERMEDIATE_DIR)/embedded.S'],
+           'actions': [
+             {
+               'action_name': 'asm_to_inline_asm',
+@@ -1096,7 +1100,8 @@
+             '--jinja_dir', '<(V8_ROOT)/third_party',
+             '--output_base', '<(inspector_generated_output_root)/src/inspector',
+             '--config', '<(inspector_path)/inspector_protocol_config.json',
+-            '--config_value', 'protocol.path=<(v8_inspector_js_protocol)',
++            '--config_value',
++            'protocol.path=../../<(v8_inspector_js_protocol)',
+             '--inspector_protocol_dir', '<(inspector_protocol_path)',
+           ],
+           'message': 'Generating inspector protocol sources from protocol json',

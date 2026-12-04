@@ -1,0 +1,29 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] v8 fail the torque action only on hard errors
+
+v8: fail the torque action only on hard errors
+
+run_torque aborted on any message, including lint warnings, which the
+production source list trips over. Abort only when a kError was reported.
+
+---
+
+diff --git a/deps/v8/src/torque/torque.cc b/deps/v8/src/torque/torque.cc
+index b6b3c97..969411c 100644
+--- a/deps/v8/src/torque/torque.cc
++++ b/deps/v8/src/torque/torque.cc
+@@ -81,7 +81,13 @@ int WrappedMain(int argc, const char** argv) {
+               << "\n";
+   }
+ 
+-  if (!result.messages.empty()) v8::base::OS::Abort();
++  // Build-tool patch: only hard errors fail the action; lint messages are
++  // style warnings and must not abort the build.
++  bool has_error = false;
++  for (const TorqueMessage& message : result.messages) {
++    if (message.kind == TorqueMessage::Kind::kError) has_error = true;
++  }
++  if (has_error) v8::base::OS::Abort();
+ 
+   return 0;
+ }

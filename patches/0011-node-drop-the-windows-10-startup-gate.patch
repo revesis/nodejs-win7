@@ -1,0 +1,43 @@
+From: Revesis <revesis@users.noreply.github.com>
+Subject: [PATCH] node: drop the windows 10 startup gate
+
+node: drop the windows 10 startup gate
+
+wmain() exits with code 216 on anything below Windows 10 unless
+NODE_SKIP_PLATFORM_CHECK=1 is set. This build exists to run on Windows 7 SP1,
+so keeping the gate would make every invocation fail by default; the rest of
+the port is what makes the build usable there.
+
+---
+
+diff --git a/src/node_main.cc b/src/node_main.cc
+index 3295121..854e4ba 100644
+--- a/src/node_main.cc
++++ b/src/node_main.cc
+@@ -32,23 +32,9 @@
+ #define SKIP_CHECK_STRLEN (sizeof(SKIP_CHECK_VALUE) - 1)
+ 
+ int wmain(int argc, wchar_t* wargv[]) {
+-  // Windows Server 2012 (not R2) is supported until 10/10/2023, so we allow it
+-  // to run in the experimental support tier.
+-  char buf[SKIP_CHECK_STRLEN + 1];
+-  if (!IsWindows10OrGreater() &&
+-      (GetEnvironmentVariableA(SKIP_CHECK_VAR, buf, sizeof(buf)) !=
+-           SKIP_CHECK_STRLEN ||
+-       strncmp(buf, SKIP_CHECK_VALUE, SKIP_CHECK_STRLEN) != 0)) {
+-    fprintf(stderr,
+-            "Node.js is only supported on Windows 10, Windows "
+-            "Server 2016, or higher.\n"
+-            "Setting the " SKIP_CHECK_VAR " environment variable "
+-            "to 1 skips this\ncheck, but Node.js might not execute "
+-            "correctly. Any issues encountered on\nunsupported "
+-            "platforms will not be fixed.");
+-    exit(ERROR_EXE_MACHINE_TYPE_MISMATCH);
+-  }
+-
++  // This build replaces upstream's "Windows 10 or higher" startup check: it
++  // exists to run on Windows 7 SP1, so the check would only make every
++  // invocation fail unless NODE_SKIP_PLATFORM_CHECK is set by hand.
+   // Convert argv to UTF8
+   char** argv = new char*[argc + 1];
+   for (int i = 0; i < argc; i++) {
